@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requerAuth } from "@/lib/auth";
+import { hojeSP, somaDias } from "@/lib/format";
 
 export type ResultadoMover =
   | { ok: true }
@@ -185,4 +186,59 @@ export async function receberEConcluir(input: {
     colunaId: input.colunaId,
     posicao: input.posicao,
   });
+}
+
+export async function salvarRecorrencia(pedidoId: string, intervalo: number | null) {
+  await requerAuth();
+  const supabase = await createClient();
+  const { data: pedido, error: erroPedido } = await supabase.from("pedidos")
+    .select("id").eq("id", pedidoId).is("deleted_at", null).maybeSingle();
+
+  if (erroPedido || !pedido) return { erro: "Pedido indisponível." };
+
+  if (intervalo !== null && (!Number.isInteger(intervalo) || intervalo < 1 || intervalo > 36500)) {
+    return { erro: "Informe um intervalo entre 1 e 36.500 dias." };
+  }
+
+  const { error } = intervalo === null
+    ? await supabase.from("pedido_recorrencias").delete().eq("pedido_id", pedidoId)
+    : await supabase.from("pedido_recorrencias").upsert({
+        pedido_id: pedidoId,
+        intervalo_dias: intervalo,
+        lembrar_em: somaDias(hojeSP(), intervalo),
+      });
+
+  if (error) return { erro: error.message };
+  revalidatePath("/quadro");
+  return { ok: true };
+}
+
+type PedidoDoCliente = {
+  id: string;
+  numero: string;
+  created_at: string;
+  pedido_itens: { id: string; descricao: string; quantidade: number; ordem: number }[];
+};
+
+export async function listarPedidosDoCliente(clienteId: string) {
+  await requerAuth();
+  const supabase = await createClient();
+  const pedidos: PedidoDoCliente[] = [];
+  const tamanhoPagina = 100;
+
+  for (let inicio = 0; ; inicio += tamanhoPagina) {
+    const { data, error } = await supabase.from("pedidos")
+      .select("id, numero, created_at, pedido_itens(id, descricao, quantidade, ordem)")
+      .eq("cliente_id", clienteId)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .order("ordem", { referencedTable: "pedido_itens" })
+      .order("id", { referencedTable: "pedido_itens" })
+      .range(inicio, inicio + tamanhoPagina - 1);
+
+    if (error) return { erro: error.message };
+    pedidos.push(...data);
+    if (data.length < tamanhoPagina) return { pedidos };
+  }
 }

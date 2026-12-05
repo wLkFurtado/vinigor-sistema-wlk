@@ -13,6 +13,7 @@ const TABELAS = [
   "orcamentos",
   "orcamento_itens",
   "pedidos",
+  "pedido_recorrencias",
   "pedido_itens",
   "pedido_eventos",
   "pedido_comentarios",

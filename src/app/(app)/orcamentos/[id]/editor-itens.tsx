@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useRef, useState, useTransition } from "react";
-import { adicionarItem, historicoPreco, removerItem, type EstadoOrcamento } from "../_actions";
+import { adicionarItem, historicoPreco, moverItem, removerItem, type EstadoOrcamento } from "../_actions";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { AlertCircle, History, Loader2, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowUp, History, Loader2, Plus, Trash2 } from "lucide-react";
 import { brl, dataBR, parseValor, qtd } from "@/lib/format";
 import { UNIDADES, type HistoricoPreco, type ItemOrcamento, type Servico } from "@/lib/types";
 
@@ -32,6 +33,15 @@ export function EditorItens({
   itens: ItemOrcamento[];
   podeEditar: boolean;
 }) {
+  const [movendo, iniciarMovimento] = useTransition();
+
+  function alterarOrdem(id: string, direcao: -1 | 1) {
+    iniciarMovimento(async () => {
+      const resultado = await moverItem(orcamentoId, id, direcao);
+      if (resultado.erro) toast.error(resultado.erro);
+    });
+  }
+
   return (
     <div className="grid gap-6">
       <Card>
@@ -58,7 +68,7 @@ export function EditorItens({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {itens.map((i) => (
+                  {itens.map((i, indice) => (
                     <TableRow key={i.id}>
                       <TableCell className="max-w-md">
                         <p className="font-medium">{i.descricao}</p>
@@ -75,22 +85,36 @@ export function EditorItens({
                       </TableCell>
                       {podeEditar && (
                         <TableCell>
-                          <form action={removerItem}>
-                            <input type="hidden" name="id" value={i.id} />
-                            <input
-                              type="hidden"
-                              name="orcamento_id"
-                              value={orcamentoId}
-                            />
-                            <Button
-                              type="submit"
-                              variant="ghost"
-                              size="icon"
-                              aria-label="Remover item"
-                            >
-                              <Trash2 className="size-4 text-red-600" />
+                          <div className="flex items-center">
+                            <Button type="button" size="icon" variant="ghost"
+                              aria-label={`Subir ${i.descricao}`}
+                              disabled={movendo || indice === 0}
+                              onClick={() => alterarOrdem(i.id, -1)}>
+                              <ArrowUp />
                             </Button>
-                          </form>
+                            <Button type="button" size="icon" variant="ghost"
+                              aria-label={`Descer ${i.descricao}`}
+                              disabled={movendo || indice === itens.length - 1}
+                              onClick={() => alterarOrdem(i.id, 1)}>
+                              <ArrowDown />
+                            </Button>
+                            <form action={removerItem}>
+                              <input type="hidden" name="id" value={i.id} />
+                              <input
+                                type="hidden"
+                                name="orcamento_id"
+                                value={orcamentoId}
+                              />
+                              <Button
+                                type="submit"
+                                variant="ghost"
+                                size="icon"
+                                aria-label="Remover item"
+                              >
+                                <Trash2 className="size-4 text-red-600" />
+                              </Button>
+                            </form>
+                          </div>
                         </TableCell>
                       )}
                     </TableRow>

@@ -92,11 +92,6 @@ export async function adicionarItem(
   const quantidade = parseValor(formData.get("quantidade"));
   if (quantidade <= 0) return { erro: "Quantidade precisa ser maior que zero." };
 
-  const { count } = await supabase
-    .from("orcamento_itens")
-    .select("id", { count: "exact", head: true })
-    .eq("orcamento_id", orcamento_id);
-
   const { error } = await supabase.from("orcamento_itens").insert({
     orcamento_id,
     servico_id: texto(formData.get("servico_id")),
@@ -109,12 +104,27 @@ export async function adicionarItem(
       cores: texto(formData.get("cores")) ?? "",
       acabamento: texto(formData.get("acabamento")) ?? "",
     },
-    ordem: (count ?? 0) + 1,
+    ordem: null, // A posição é atribuída sob trava no banco.
   });
 
   if (error) return { erro: error.message };
 
   revalidatePath(`/orcamentos/${orcamento_id}`);
+  return { ok: true };
+}
+
+export async function moverItem(orcamentoId: string, itemId: string, direcao: -1 | 1) {
+  await requerAuth();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("mover_item_orcamento", {
+    p_orcamento_id: orcamentoId,
+    p_item_id: itemId,
+    p_direcao: direcao,
+  });
+
+  if (error) return { erro: error.message };
+  revalidatePath(`/orcamentos/${orcamentoId}`);
+  revalidatePath(`/orcamentos/${orcamentoId}/imprimir`);
   return { ok: true };
 }
 

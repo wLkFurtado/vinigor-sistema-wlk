@@ -24,13 +24,14 @@ import {
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { moverPedido, receberEConcluir } from "./_actions";
+import { PedidoRecorrente } from "./acoes-card";
 import { CardQuadro } from "./card";
 import { FiltrosQuadro, type Filtros, filtroVazio, aplicarFiltros } from "./filtros";
 import { DialogEntregaComSaldo } from "./dialog-entrega";
 import { DialogConclusaoComSaldo } from "./dialog-conclusao";
 import { CabecalhoPagina } from "@/components/pagina";
 import { BotaoLink } from "@/components/botao-link";
-import { brl } from "@/lib/format";
+import { brl, dataBR, hojeSP } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Columns3Cog, Plus, ShoppingCart } from "lucide-react";
 import type { CardPedido, Coluna, Profile } from "@/lib/types";
@@ -127,8 +128,13 @@ export function Quadro({
     for (const card of visiveis) {
       mapa.get(card.coluna_id)?.push(card);
     }
-    for (const lista of mapa.values()) {
-      lista.sort((a, b) => a.posicao - b.posicao);
+    for (const coluna of colunas) {
+      mapa.get(coluna.id)?.sort((a, b) => {
+        if (coluna.slug !== "concluido") return a.posicao - b.posicao;
+        const dataA = a.concluido_em ? Date.parse(a.concluido_em) : -Infinity;
+        const dataB = b.concluido_em ? Date.parse(b.concluido_em) : -Infinity;
+        return dataB - dataA || a.posicao - b.posicao || a.id.localeCompare(b.id);
+      });
     }
     return mapa;
   }, [visiveis, colunas]);
@@ -234,6 +240,11 @@ export function Quadro({
     [visiveis],
   );
 
+  const hoje = hojeSP();
+  const lembretes = cards.filter((card) =>
+    card.recorrencia && card.recorrencia.lembrar_em <= hoje,
+  );
+
   return (
     <>
       <CabecalhoPagina
@@ -256,6 +267,23 @@ export function Quadro({
           <Plus /> Novo orçamento
         </BotaoLink>
       </CabecalhoPagina>
+
+      {lembretes.length > 0 && (
+        <section className="mx-4 mb-3 rounded-lg border p-3 sm:mx-6" aria-label="Lembretes de pedidos recorrentes">
+          <h2 className="font-semibold">Lembretes de pedidos recorrentes</h2>
+          <ul className="mt-2 grid gap-2">
+            {lembretes.map((card) => (
+              <li key={card.id} className="flex flex-wrap items-center gap-2 text-sm">
+                <BotaoLink href={`/pedidos/${card.id}`} variant="ghost">
+                  {card.cliente_nome} · {card.numero}
+                </BotaoLink>
+                <span>{dataBR(card.recorrencia?.lembrar_em)}</span>
+                <PedidoRecorrente card={card} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <FiltrosQuadro
         cards={cards}

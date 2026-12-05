@@ -51,7 +51,7 @@ export default async function PaginaOrcamento({
         .from("orcamento_itens")
         .select("*")
         .eq("orcamento_id", id)
-        .order("ordem"),
+        .order("ordem").order("id"),
       supabase
         .from("servicos")
         .select("*")

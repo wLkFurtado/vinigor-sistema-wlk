@@ -1,5 +1,6 @@
 "use client";
 
+import { HistoricoCliente, PedidoRecorrente } from "./acoes-card";
 import Link from "next/link";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -41,7 +42,7 @@ export function CardQuadro({
           : { transform: CSS.Translate.toString(transform), transition }
       }
       className={cn(
-        "group rounded-lg border-l-4 border bg-card p-2.5 shadow-xs",
+        "group relative rounded-lg border-l-4 border bg-card p-2.5 shadow-xs",
         bordaPorPrazo(card),
         isDragging && "opacity-40",
         sobreposicao && "rotate-1 shadow-lg",
@@ -50,7 +51,7 @@ export function CardQuadro({
       <div className="flex items-start gap-1.5">
         <button
           type="button"
-          className="-ml-1 cursor-grab touch-none rounded p-0.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
+          className="relative z-10 -ml-1 cursor-grab touch-none rounded p-0.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
           aria-label={`Mover pedido ${card.numero}`}
           {...attributes}
           {...listeners}
@@ -62,7 +63,9 @@ export function CardQuadro({
           <div className="flex items-center gap-1.5">
             <Link
               href={`/pedidos/${card.id}`}
-              className="text-xs font-semibold tabular text-muted-foreground hover:underline"
+              tabIndex={sobreposicao ? -1 : undefined}
+              aria-label={`Abrir pedido ${card.numero}`}
+              className="text-xs font-semibold tabular text-muted-foreground hover:underline after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
             >
               {card.numero}
             </Link>
@@ -103,6 +106,12 @@ export function CardQuadro({
           </span>
         )}
       </div>
+      {!sobreposicao && (
+        <div className="relative z-10 mt-2 flex flex-wrap gap-1.5">
+          <PedidoRecorrente card={card} />
+          <HistoricoCliente card={card} />
+        </div>
+      )}
     </article>
   );
 }

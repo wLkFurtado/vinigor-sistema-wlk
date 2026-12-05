@@ -6,12 +6,10 @@ import { BadgeFinanceiro } from "@/components/badges";
 import { DialogPagamento } from "./pagamentos";
 import { SeletorEtapa } from "./etapa";
 import { DialogExcluirPedido } from "./excluir";
-import { atualizarPedido, estornarPagamento, repetirPedido } from "../_actions";
+import { FormularioProducao } from "./formulario-producao";
+import { estornarPagamento, repetirPedido } from "../_actions";
 import { Button } from "@/components/ui/button";
 import { BotaoLink } from "@/components/botao-link";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -61,15 +59,17 @@ export default async function PaginaPedido({
   const perfil = await requerAuth();
   const supabase = await createClient();
 
-  const { data: pedido } = await supabase
+  const { data: pedido, error: erroPedido } = await supabase
     .from("pedidos")
     .select(
       `*, clientes(id, nome, telefone), colunas(nome, cor, is_final),
        responsavel:profiles!pedidos_responsavel_id_fkey(nome)`,
     )
     .eq("id", id)
+    .is("deleted_at", null)
     .maybeSingle();
 
+  if (erroPedido) throw new Error(erroPedido.message);
   if (!pedido) notFound();
 
   const [
@@ -386,50 +386,7 @@ export default async function PaginaPedido({
               <CardTitle className="text-base">Produção</CardTitle>
             </CardHeader>
             <CardContent>
-              <form action={atualizarPedido} className="grid gap-4">
-                <input type="hidden" name="id" value={p.id} />
-
-                <div className="grid gap-2">
-                  <Label htmlFor="prazo_entrega">Prazo de entrega</Label>
-                  <Input
-                    id="prazo_entrega"
-                    name="prazo_entrega"
-                    type="date"
-                    defaultValue={p.prazo_entrega ?? ""}
-                  />
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="responsavel_id">Responsável</Label>
-                  <select
-                    id="responsavel_id"
-                    name="responsavel_id"
-                    defaultValue={p.responsavel_id ?? ""}
-                    className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                  >
-                    <option value="">Sem responsável</option>
-                    {((equipe ?? []) as Profile[]).map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.nome}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="observacoes">Observações</Label>
-                  <Textarea
-                    id="observacoes"
-                    name="observacoes"
-                    rows={3}
-                    defaultValue={p.observacoes ?? ""}
-                  />
-                </div>
-
-                <Button type="submit" variant="outline">
-                  Salvar
-                </Button>
-              </form>
+              <FormularioProducao pedido={p} equipe={(equipe ?? []) as Profile[]} />
             </CardContent>
           </Card>
 

@@ -17,7 +17,8 @@ export type FormaPagamento =
   | "debito"
   | "credito"
   | "boleto"
-  | "transferencia";
+  | "transferencia"
+  | "link_pagamento";
 
 export type Unidade = "un" | "m2" | "milheiro" | "cento" | "ml" | "kg" | "hora";
 
@@ -38,6 +39,7 @@ export const FORMAS_PAGAMENTO: Record<FormaPagamento, string> = {
   credito: "Cartão de crédito",
   boleto: "Boleto",
   transferencia: "Transferência",
+  link_pagamento: "Link de pagamento",
 };
 
 export const TIPOS_PAGAMENTO: Record<TipoPagamento, string> = {
@@ -197,7 +199,11 @@ export interface HistoricoPreco {
 }
 
 /** Card do quadro, já com o financeiro e o cliente resolvidos. */
+export type RecorrenciaPedido = { intervalo_dias: number; lembrar_em: string };
+
 export interface CardPedido extends Pedido {
+  concluido_em: string | null;
+  recorrencia: RecorrenciaPedido | null;
   cliente_nome: string;
   responsavel_nome: string | null;
   resumo: string;
