@@ -19,17 +19,21 @@ export default async function ImprimirOrcamento({
   await requerAuth();
   const supabase = await createClient();
 
-  const [{ data: orcamento }, { data: itens }] = await Promise.all([
+  const [{ data: orcamento }, { data: itens }, { data: configuracoes, error: erroConfig }] = await Promise.all([
     supabase
       .from("orcamentos")
       .select("*, clientes(nome, documento, telefone, email, endereco)")
       .eq("id", id)
       .is("deleted_at", null)
       .maybeSingle(),
-    supabase.from("orcamento_itens").select("*").eq("orcamento_id", id).order("ordem"),
+    supabase.from("orcamento_itens").select("*").eq("orcamento_id", id).order("ordem").order("id"),
+    supabase.from("configuracoes").select("chave, valor")
+      .in("chave", ["grafica_telefone", "grafica_endereco", "grafica_instagram"]),
   ]);
 
   if (!orcamento) notFound();
+  if (erroConfig) throw new Error(erroConfig.message);
+  const contato = new Map(configuracoes.map(({ chave, valor }) => [chave, valor.trim()]));
   const o = orcamento as unknown as Orcamento & { clientes: Cliente };
   const lista = (itens ?? []) as ItemOrcamento[];
 
@@ -47,18 +51,24 @@ export default async function ImprimirOrcamento({
         <style>{`@page { size: A4; margin: 16mm; } @media print { .nao-imprimir { display: none !important; } }`}</style>
 
         <header className="flex items-start justify-between border-b-4 border-[#8cc63e] pb-4">
-          <div>
+          <div className="flex min-w-0 items-start gap-4">
             {/* <img> puro de propósito: é esta marcação que o
                 html2canvas fotografa, sem passar pelo otimizador do Next. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/logo-vinigor.png"
               alt="VINIGOR Gráfica"
-              width={168}
-              height={134}
+              className="shrink-0"
+              width={143}
+              height={114}
             />
+            <address className="mt-1 break-words text-xs leading-relaxed not-italic">
+              {contato.get("grafica_telefone") && <p>{contato.get("grafica_telefone")}</p>}
+              {contato.get("grafica_endereco") && <p>{contato.get("grafica_endereco")}</p>}
+              {contato.get("grafica_instagram") && <p>{contato.get("grafica_instagram")}</p>}
+            </address>
           </div>
-          <div className="text-right">
+          <div className="ml-4 shrink-0 text-right">
             <p className="text-xs uppercase tracking-wide text-[#6b7066]">
               Orçamento
             </p>

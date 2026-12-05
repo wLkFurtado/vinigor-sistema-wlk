@@ -6,6 +6,7 @@ import type {
   Coluna,
   PedidoFinanceiro,
   Profile,
+  RecorrenciaPedido,
   SituacaoFinanceira,
 } from "@/lib/types";
 
@@ -22,6 +23,8 @@ type PedidoBruto = {
   valor_total: number;
   responsavel_id: string | null;
   observacoes: string | null;
+  concluido_em: string | null;
+  pedido_recorrencias: RecorrenciaPedido | null;
   entregue_em: string | null;
   entregue_com_saldo: boolean;
   justificativa_saldo: string | null;
@@ -39,7 +42,7 @@ export default async function PaginaQuadro({
   const perfil = await requerAuth();
   const supabase = await createClient();
 
-  const [{ data: colunas }, { data: pedidos }, { data: financeiro }, { data: equipe }] =
+  const [{ data: colunas }, { data: pedidos, error: erroPedidos }, { data: financeiro }, { data: equipe }] =
     await Promise.all([
       supabase
         .from("colunas")
@@ -51,7 +54,8 @@ export default async function PaginaQuadro({
         .select(
           `id, numero, orcamento_id, cliente_id, coluna_id, posicao, prazo_entrega,
            valor_total, responsavel_id, observacoes, entregue_em, entregue_com_saldo,
-           justificativa_saldo, created_at, deleted_at,
+           justificativa_saldo, created_at, deleted_at, concluido_em,
+           pedido_recorrencias(intervalo_dias, lembrar_em),
            clientes(nome),
            responsavel:profiles!pedidos_responsavel_id_fkey(nome),
            pedido_itens(descricao, ordem)`,
@@ -67,6 +71,8 @@ export default async function PaginaQuadro({
         .eq("ativo", true)
         .order("nome"),
     ]);
+
+  if (erroPedidos) throw new Error(erroPedidos.message);
 
   const fin = new Map(
     ((financeiro ?? []) as PedidoFinanceiro[]).map((f) => [f.pedido_id, f]),
@@ -85,6 +91,7 @@ export default async function PaginaQuadro({
 
       return {
         ...p,
+        recorrencia: p.pedido_recorrencias,
         cliente_nome: p.clientes?.nome ?? "—",
         responsavel_nome: p.responsavel?.nome ?? null,
         resumo,

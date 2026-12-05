@@ -62,17 +62,24 @@ export async function atualizarPedido(formData: FormData) {
   const supabase = await createClient();
   const id = String(formData.get("id"));
 
-  await supabase
+  const { data, error } = await supabase
     .from("pedidos")
     .update({
       prazo_entrega: texto(formData.get("prazo_entrega")),
       responsavel_id: texto(formData.get("responsavel_id")),
       observacoes: texto(formData.get("observacoes")),
     })
-    .eq("id", id);
+    .eq("id", id)
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
+
+  if (error) return { erro: error.message };
+  if (!data) return { erro: "Pedido indisponível para edição." };
 
   revalidatePath(`/pedidos/${id}`);
   revalidatePath("/quadro");
+  return { ok: true };
 }
 
 /** Fluxo 7.2 — repetir o mesmo trabalho para o cliente. */
